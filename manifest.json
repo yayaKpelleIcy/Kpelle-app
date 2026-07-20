@@ -1,16 +1,25 @@
 {
-  "name": "Cours de Kpele (Guerzé)",
+  "name": "Kpele \u2014 Apprendre le guerz\u00e9",
   "short_name": "Kpele",
-  "description": "Apprenez le kpele avec 15 leçons audio, flashcards, quiz et vocabulaire",
+  "description": "Apprenez le kpele : progression XP, le\u00e7ons natives, phon\u00e9tique, reconnaissance vocale, quiz",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#ECFDF5",
   "theme_color": "#065F46",
   "orientation": "portrait",
   "lang": "fr",
-  "categories": ["education"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }

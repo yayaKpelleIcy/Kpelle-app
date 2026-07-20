@@ -2,7 +2,7 @@
   "id": "kpele-app",
   "name": "Kpele \u2014 Apprendre le guerz\u00e9",
   "short_name": "Kpele",
-  "description": "Apprenez le kpele : progression XP, le\u00e7ons natives, phon\u00e9tique, reconnaissance vocale, quiz",
+  "description": "Apprenez le kpele : progression, le\u00e7ons natives, phon\u00e9tique, quiz, dictionnaire complet",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

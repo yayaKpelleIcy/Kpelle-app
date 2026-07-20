@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kpele">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src blob:; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
 <style>
 :root {
   --green-900:#064E3B; --green-800:#065F46; --green-600:#059669; --green-500:#10B981;
@@ -1229,6 +1231,11 @@ const CATEGORIES = {
              Lessons, Cards, Quiz, Pron, Phon, List, App
    ================================================================ */
 
+/* ---------- Protection anti-clickjacking (frame-busting) ---------- */
+try {
+  if (window.top !== window.self) { window.top.location.replace(window.self.location.href); }
+} catch (e) { document.documentElement.style.display = 'none'; }
+
 /* ---------- CONFIG : barème de points (facilement modifiable) ---------- */
 const CONFIG = {
   XP_LESSON: 50,          // leçon audio écoutée en entier (1re fois)
@@ -1268,11 +1275,25 @@ const Store = (() => {
     totalTime: 0,               // secondes
     daily: {},                  // throttles: 'YYYY-MM-DD' -> {cards:{word:1}, phon:{key:1}, streakBonusGiven:bool}
   });
+  const FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype'];
+  function safeMerge(base, data) {
+    // Fusion par liste blanche : seules les clés attendues, avec le bon type, sont reprises.
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return base;
+    for (const k of Object.keys(base)) {
+      if (Object.prototype.hasOwnProperty.call(data, k) && typeof data[k] === typeof base[k]
+          && Array.isArray(data[k]) === Array.isArray(base[k]))
+        base[k] = data[k];
+    }
+    return base;
+  }
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) { const d = JSON.parse(raw); return Object.assign(defaults(), d); }
-    } catch (e) { /* localStorage indisponible */ }
+      if (raw) {
+        const d = JSON.parse(raw, (k, v) => FORBIDDEN_KEYS.includes(k) ? undefined : v);
+        return safeMerge(defaults(), d);
+      }
+    } catch (e) { /* localStorage indisponible ou données corrompues -> état neuf */ }
     return mem ? mem : defaults();
   }
   let state = load();
@@ -1492,6 +1513,12 @@ const Badges = (() => {
   return { DEFS, check };
 })();
 
+/* ---------- Sécurité : échappement HTML ---------- */
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
 /* ---------- UI : toasts, level-up, header ---------- */
 const UI = (() => {
   function toast(msg, cls) {
@@ -1708,7 +1735,6 @@ const Cards = (() => {
     const spk = document.getElementById('card-speak');
     if (showK && CARD_AUDIO[item.kpele]) {
       ct.classList.add('speakable');
-      ct.onclick = e => { e.stopPropagation(); playCardWord(item.kpele); Progress.addXP('lang', 0, ''); };
       ct.onclick = e => { e.stopPropagation(); playCardWord(item.kpele); };
       spk.style.display = 'inline-flex';
       spk.onclick = e => { e.stopPropagation(); playCardWord(item.kpele); };
@@ -1767,10 +1793,11 @@ const Quiz = (() => {
     }
     const q = qs[qi];
     c.innerHTML = `<div class="quiz-q"><div class="q-lbl">Question ${qi + 1} / ${qs.length}</div>
-      <div class="q-txt speakable" onclick="playCardWord(${JSON.stringify(q.kpele).replace(/"/g, '&quot;')})">${q.kpele} 🔊</div>
+      <div class="q-txt speakable" id="q-word">${escapeHTML(q.kpele)} 🔊</div>
       <div class="tone-viz">${makeToneViz(q.tone)}</div></div>
-      <div class="q-opts">${q.opts.map(o => `<button class="q-opt">${o}</button>`).join('')}</div>
+      <div class="q-opts">${q.opts.map(o => `<button class="q-opt">${escapeHTML(o)}</button>`).join('')}</div>
       <div class="q-dots">${qs.map((_, i) => `<div class="dot ${i < qi ? 'done' : i === qi ? 'cur' : ''}"></div>`).join('')}</div>`;
+    c.querySelector('#q-word').addEventListener('click', () => playCardWord(q.kpele));
     answered = false;
     c.querySelectorAll('.q-opt').forEach(btn => btn.onclick = () => {
       if (answered) return; answered = true;
@@ -1829,7 +1856,7 @@ const Pron = (() => {
     return ew.map((w, i) => {
       const h = hw[i] || '';
       const s = Math.max(0, 1 - lev(w, h) / Math.max(w.length, h.length || 1));
-      return `<span class="word-diff ${s >= .5 ? 'wd-ok' : 'wd-bad'}">${w}</span>`;
+      return `<span class="word-diff ${s >= .5 ? 'wd-ok' : 'wd-bad'}">${escapeHTML(w)}</span>`;
     }).join('');
   }
 
@@ -1853,7 +1880,7 @@ const Pron = (() => {
     const fb = document.getElementById('pron-fb');
     fb.textContent = pct >= 80 ? '🌟 Excellent !' : pct >= 60 ? '👍 Très bien' : pct >= 40 ? '🙂 Correct' : '📚 À retravailler';
     document.getElementById('pron-heard').innerHTML = heard
-      ? `Entendu : « ${heard} »<br><div style="margin-top:6px">${wordDiff(cur.kpele, heard)}</div>`
+      ? `Entendu : « ${escapeHTML(heard)} »<br><div style="margin-top:6px">${wordDiff(cur.kpele, heard)}</div>`
       : '';
     Progress.pronResult(pct);
     updateStats();
@@ -1914,15 +1941,25 @@ function playPhon(key) {
 
 /* ---------- List ---------- */
 const List = (() => {
+  let items = [];
   function load(c) {
-    document.getElementById('list-content').innerHTML = CATEGORIES[c].items.map(it => `
+    items = CATEGORIES[c].items;
+    document.getElementById('list-content').innerHTML = items.map((it, i) => `
       <div class="pron-item">
-        <button class="mini-play" onclick="playCardWord(${JSON.stringify(it.kpele).replace(/"/g, '&quot;')})">🔊</button>
-        <div class="pron-info"><div class="pron-kpele">${it.kpele}</div><div class="pron-french">${it.french}</div></div>
+        <button class="mini-play" data-i="${i}">🔊</button>
+        <div class="pron-info"><div class="pron-kpele">${escapeHTML(it.kpele)}</div><div class="pron-french">${escapeHTML(it.french)}</div></div>
         <div class="tone-mini">${makeToneViz(it.tone)}</div>
       </div>`).join('');
   }
-  function init() { buildPills('list-cats', load, 'salutations'); load('salutations'); }
+  function init() {
+    // Délégation d'événement : un seul écouteur, pas d'attribut inline
+    document.getElementById('list-content').addEventListener('click', e => {
+      const btn = e.target.closest('.mini-play');
+      if (btn && items[+btn.dataset.i]) playCardWord(items[+btn.dataset.i].kpele);
+    });
+    buildPills('list-cats', load, 'salutations');
+    load('salutations');
+  }
   return { init };
 })();
 
